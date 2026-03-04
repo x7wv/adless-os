@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>Adless OS</title>
+  <style>
+    :root {
+      --blue: #0a84ff;
+      --red: #ff3b30;
+      --text: #f5f5f7;
+      --text2: #86868b;
+      --glass: rgba(28,28,30,0.75);
+      --border: rgba(255,255,255,0.1);
+    }
+    body.no-anim *, body.no-anim *::before, body.no-anim *::after { animation:none!important;transition:none!important; }
+    body.sys-cursor * { cursor:auto!important; }
+    body.sys-cursor #cur { display:none!important; }
+    body.inverted #app, body.inverted #player { filter:invert(1) hue-rotate(180deg); }
+    body.inverted #bgCanvas { filter:invert(1); }
+    body.inverted img { filter:invert(1) hue-rotate(180deg); }
+    * { box-sizing:border-box; cursor:none!important; }
+    body,html { margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background:#000;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,sans-serif; }
+    #bgCanvas { position:fixed;inset:0;z-index:0;pointer-events:none; }
+    #bgLayer { position:fixed;inset:0;z-index:0;pointer-events:none;background-size:cover;background-position:center;opacity:0;transition:opacity .5s; }
+    #bgLayer.on { opacity:1; }
+    #cur { width:12px;height:12px;background:#fff;border-radius:50%;position:fixed;top:0;left:0;pointer-events:none;z-index:100000;mix-blend-mode:difference;will-change:transform; }
+    body.g-hover #cur { width:44px;height:44px;margin:-16px 0 0 -16px;background:var(--blue);mix-blend-mode:normal;opacity:.4;transition:width .2s,height .2s,opacity .2s; }
+    body.r-hover #cur { width:44px;height:44px;margin:-16px 0 0 -16px;background:var(--blue);mix-blend-mode:normal;opacity:.8; }
+    #app { display:grid;grid-template-columns:240px 1fr;width:100vw;height:100vh;position:relative;z-index:1; }
+    aside { background:rgba(0,0,0,.3);backdrop-filter:blur(40px);border-right:1px solid var(--border);padding:25px 20px;display:flex;flex-direction:column;overflow-y:auto; }
+    .logo { font-size:24px;font-weight:800;margin-bottom:10px;padding-left:10px;flex-shrink:0; }
+    .sec-label { font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:1.5px;margin:18px 0 6px 10px;font-weight:800;flex-shrink:0; }
+    .nav { padding:10px 14px;border-radius:10px;margin-bottom:2px;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:500;transition:.2s;color:var(--text2);flex-shrink:0; }
+    .nav:hover { color:#fff;background:rgba(255,255,255,.05); }
+    .nav.active { background:var(--blue);color:#fff; }
+    .rand-btn { margin-top:auto;background:rgba(10,132,255,.15);color:var(--blue);border:1px solid rgba(10,132,255,.3);padding:12px;border-radius:12px;font-weight:700;text-align:center;font-size:13px;transition:.2s;flex-shrink:0;margin-top:16px; }
+    .rand-btn:hover { background:var(--blue);color:#fff;transform:scale(1.02); }
+    .view { display:none;height:100vh;overflow-y:auto;padding:28px; }
+    .view.active { display:block; }
+    header { display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;padding-bottom:18px;border-bottom:1px solid var(--border); }
+    header h1 { margin:0;font-size:22px;font-weight:800; }
+    header input { background:rgba(255,255,255,.08);color:#fff;border:none;border-radius:12px;padding:11px 16px;font-size:13px;outline:0;width:280px; }
+    .grid { display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); }
+    .card { background:var(--glass);border-radius:18px;overflow:hidden;border:1px solid var(--border);transition:.3s;position:relative; }
+    .card:hover { transform:translateY(-4px);border-color:rgba(255,255,255,.28); }
+    .card img { width:100%;height:125px;object-fit:cover;pointer-events:none;background:#111; }
+    .card .info { padding:13px 14px; }
+    .card .title { font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:85%; }
+    .tag { font-size:10px;text-transform:uppercase;font-weight:800;padding:3px 8px;border-radius:6px;margin-top:7px;display:inline-block; }
+    .tag-zone { color:#30d158;background:rgba(48,209,88,.12); }
+    .tag-builtin { color:#5ac8fa;background:rgba(90,200,250,.12); }
+    .tag-ai { color:#bf5af2;background:rgba(191,90,242,.12); }
+    .tag-apps { color:#ff9f0a;background:rgba(255,159,10,.12); }
+    .tag-movie { color:#ff9f0a;background:rgba(255,159,10,.12); }
+    .tag-show { color:#bf5af2;background:rgba(191,90,242,.12); }
+    .fav-star { position:absolute;top:10px;right:10px;font-size:18px;color:rgba(255,255,255,.2);transition:.2s;z-index:10; }
+    .fav-star.on { color:#ffd60a;text-shadow:0 0 10px rgba(255,214,10,.5); }
+    .featured-badge { position:absolute;top:10px;left:10px;background:rgba(10,132,255,.85);color:#fff;font-size:9px;font-weight:800;padding:3px 7px;border-radius:5px;text-transform:uppercase;letter-spacing:.5px; }
+    .loading-pulse { grid-column:1/-1;text-align:center;padding:40px;color:var(--text2);display:flex;align-items:center;justify-content:center;gap:10px;font-size:13px; }
+    .spinner { width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.1);border-top-color:var(--blue);animation:spin .7s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .empty { grid-column:1/-1;text-align:center;padding:60px;color:var(--text2);font-size:14px; }
+    .ep-item { background:rgba(255,255,255,.05);border-radius:12px;padding:14px;border:1px solid var(--border);transition:.2s;display:flex;align-items:center;justify-content:space-between;margin-bottom:8px; }
+    .ep-item:hover { background:rgba(255,255,255,.1);transform:translateX(4px); }
+    .ep-num { color:var(--blue);font-weight:800;font-size:12px;margin-right:10px; }
+    .back-btn { background:rgba(255,255,255,.1);border:none;color:#fff;padding:8px 15px;border-radius:8px;font-weight:600;font-size:12px;margin-right:12px;display:inline-flex;align-items:center;gap:5px; }
+    .back-btn:hover { background:rgba(255,255,255,.18); }
+    #player { position:fixed;inset:0;background:#000;display:none;z-index:9999;flex-direction:column; }
+    #player.on { display:flex; }
+    #player-bar { height:40px;background:rgba(10,10,10,.95);border-bottom:1px solid rgba(255,255,255,.07);display:flex;align-items:center;padding:0 14px;gap:10px;flex-shrink:0; }
+    #player-title { font-size:13px;font-weight:700;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+    .pbtn { background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#fff;padding:5px 12px;border-radius:6px;font-size:11px;font-weight:700; }
+    .pbtn:hover { background:rgba(255,255,255,.16); }
+    .pbtn.cls { background:rgba(196,43,28,.18);border-color:rgba(196,43,28,.3); }
+    .pbtn.cls:hover { background:#c42b1c; }
+    .pbtn.rand { background:rgba(10,132,255,.18);border-color:rgba(10,132,255,.3);color:var(--blue); }
+    .pbtn.rand:hover { background:var(--blue);color:#fff; }
+    #game-frame { flex:1;border:none;width:100%; }
+    .s-sec { font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:1.5px;font-weight:800;margin:0 0 10px 4px; }
+    .s-section { margin-bottom:28px; }
+    .s-row { background:var(--glass);border:1px solid var(--border);border-radius:14px;padding:15px 18px;display:flex;align-items:center;justify-content:space-between;margin-bottom:7px; }
+    .s-lbl { font-size:13px;font-weight:600;color:var(--text); }
+    .s-desc { font-size:11px;color:var(--text2);margin-top:2px; }
+    .tog { position:relative;width:50px;height:28px;flex-shrink:0; }
+    .tog input { opacity:0;width:0;height:0;position:absolute; }
+    .tog-sl { position:absolute;inset:0;background:rgba(255,255,255,.12);border-radius:28px;transition:.25s;border:1px solid var(--border); }
+    .tog-sl::before { content:'';position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.25s;box-shadow:0 1px 4px rgba(0,0,0,.4); }
+    .tog input:checked + .tog-sl { background:var(--blue);border-color:var(--blue); }
+    .tog input:checked + .tog-sl::before { transform:translateX(22px); }
+    .s-danger { background:rgba(255,59,48,.12);color:var(--red);border:1px solid rgba(255,59,48,.3);padding:9px 18px;border-radius:10px;font-weight:700;font-size:12px;transition:.2s;white-space:nowrap;flex-shrink:0; }
+    .s-danger:hover { background:var(--red);color:#fff; }
+    .stat-box { background:var(--glass);border:1px solid var(--border);border-radius:14px;padding:15px 18px;margin-bottom:8px; }
+    .stat-label { font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px; }
+    .stat-val { font-size:30px;font-weight:800;color:var(--blue);font-variant-numeric:tabular-nums; }
+    .stat-sub { font-size:11px;color:var(--text2);margin-top:2px; }
+    .stats-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:8px; }
+    .color-grid { display:flex;flex-wrap:wrap;gap:8px;margin-top:6px; }
+    .color-dot { width:40px;height:40px;border-radius:50%;border:3px solid transparent;transition:.15s;flex-shrink:0;position:relative; }
+    .color-dot:hover { transform:scale(1.12); }
+    .color-dot.on { border-color:#fff;transform:scale(1.12); }
+    .color-dot.on::after { content:'✓';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5); }
+    .bg-swatches { display:flex;flex-wrap:wrap;gap:7px;margin-top:8px; }
+    .bg-dot { width:34px;height:34px;border-radius:50%;border:2px solid transparent;transition:.15s;flex-shrink:0; }
+    .bg-dot:hover,.bg-dot.on { transform:scale(1.15);border-color:#fff; }
+    .bg-gradients { display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:7px;margin-top:8px; }
+    .bg-grad { height:48px;border-radius:10px;border:2px solid transparent;font-size:10px;font-weight:700;color:rgba(255,255,255,.9);text-shadow:0 1px 3px rgba(0,0,0,.6);transition:.2s;display:flex;align-items:center;justify-content:center; }
+    .bg-grad:hover,.bg-grad.on { transform:scale(1.03);border-color:#fff; }
+    .bg-custom-row { display:flex;align-items:center;gap:10px;margin-top:8px; }
+    .bg-pick { width:40px;height:40px;border-radius:10px;border:1px solid var(--border);padding:2px;background:none; }
+    .bg-pick::-webkit-color-swatch-wrapper { padding:0; }
+    .bg-pick::-webkit-color-swatch { border-radius:8px;border:none; }
+    .bg-reset { background:rgba(255,255,255,.07);color:var(--text2);border:1px solid var(--border);padding:7px 13px;border-radius:8px;font-size:11px;font-weight:600;transition:.2s; }
+    .bg-reset:hover { background:rgba(255,255,255,.13);color:#fff; }
+    #toast { position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(70px);background:rgba(28,28,30,.97);border:1px solid var(--border);backdrop-filter:blur(20px);color:#fff;padding:11px 22px;border-radius:30px;font-size:12px;font-weight:600;z-index:99999;transition:transform .3s;pointer-events:none; }
+    #toast.on { transform:translateX(-50%) translateY(0); }
+    #confirm { position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(10px);z-index:99998;display:none;align-items:center;justify-content:center; }
+    #confirm.on { display:flex; }
+    .confirm-box { background:rgba(28,28,30,.98);border:1px solid var(--border);border-radius:20px;padding:28px;max-width:320px;width:90%;text-align:center; }
+    .confirm-box h3 { margin:0 0 8px;font-size:17px; }
+    .confirm-box p { margin:0 0 18px;font-size:12px;color:var(--text2);line-height:1.5; }
+    .confirm-btns { display:flex;gap:8px;justify-content:center; }
+    .c-cancel { background:rgba(255,255,255,.1);color:#fff;border:1px solid var(--border);padding:9px 20px;border-radius:10px;font-weight:600;font-size:13px;transition:.2s; }
+    .c-cancel:hover { background:rgba(255,255,255,.17); }
+    .c-ok { background:var(--red);color:#fff;border:none;padding:9px 20px;border-radius:10px;font-weight:700;font-size:13px;transition:.2s; }
+    .c-ok:hover { opacity:.85; }
+    .tag-fnf { color:#ff375f;background:rgba(255,55,95,.12); }
+    .tag-emulator { color:#40c8e0;background:rgba(64,200,224,.12); }
+    .nav.discord-btn { color:#7289da;background:rgba(114,137,218,.08);border:1px solid rgba(114,137,218,.2); }
+    .nav.discord-btn:hover { color:#fff;background:#7289da;border-color:#7289da; }
+    #chat-frame { width:100%;height:calc(100vh - 100px);border:none;border-radius:16px;overflow:hidden; }
+    ::-webkit-scrollbar { width:6px; }
+    ::-webkit-scrollbar-track { background:transparent; }
+    ::-webkit-scrollbar-thumb { background:rgba(255,255,255,.15);border-radius:3px; }
+  </style>
+</head>
+<body>
+  <div id="cur"></div>
+  <canvas id="bgCanvas"></canvas>
+  <div id="bgLayer"></div>
+
+  <div id="confirm">
+    <div class="confirm-box">
+      <h3 id="conf-title">Are you sure?</h3>
+      <p id="conf-msg">This cannot be undone.</p>
+      <div class="confirm-btns">
+        <button class="c-cancel" onclick="closeConfirm()">Cancel</button>
+        <button class="c-ok" id="conf-ok">Confirm</button>
+      </div>
+    </div>
+  </div>
+  <div id="toast">✓ Done</div>
+
+  <div id="app">
+    <aside>
+      <div class="logo">Adless</div>
+
+      <div class="sec-label">Hub</div>
+      <div class="nav active" data-view="games-view">🎮 Games</div>
+      <div class="nav" data-view="movies-view">🎬 Movies</div>
+      <div class="nav" data-view="shows-view">📺 Shows &amp; Anime</div>
+      <div class="nav" data-view="chat-view">💬 Chat / Comments</div>
+      <div class="nav" data-view="settings-view">⚙️ Settings</div>
+      <div class="nav discord-btn" onclick="window.open('https://discord.gg/gAe83DUFNT','_blank')">🎮 Join Discord</div>
+
+      <div id="game-filters">
+        <div class="sec-label">Categories</div>
+        <div class="nav" data-cat="all">🏠 All Games</div>
+        <div class="nav" data-cat="featured">✨ Featured</div>
+        <div class="nav" data-cat="favs">⭐ Favorites</div>
+        <div class="sec-label">Tools &amp; Apps</div>
+        <div class="nav" data-cat="ai">🤖 AI</div>
+        <div class="nav" data-cat="apps">📱 Apps</div>
+        <div class="nav" data-cat="emulator">🖥️ Emulators</div>
+        <div class="sec-label">Games</div>
+        <div class="nav" data-cat="action">💥 Action</div>
+        <div class="nav" data-cat="adventure">🗺️ Adventure</div>
+        <div class="nav" data-cat="arcade">🕹️ Arcade</div>
+        <div class="nav" data-cat="horror">👻 Horror</div>
+        <div class="nav" data-cat="idle">💤 Idle / Clicker</div>
+        <div class="nav" data-cat="minecraft">⛏️ Minecraft</div>
+        <div class="nav" data-cat="multiplayer">👥 Multiplayer</div>
+        <div class="nav" data-cat="fnf">🎤 Friday Night Funkin'</div>
+        <div class="nav" data-cat="music">🎵 Music</div>
+        <div class="nav" data-cat="puzzle">🔲 Puzzle</div>
+        <div class="nav" data-cat="racing">🏎️ Racing</div>
+        <div class="nav" data-cat="sports">🏀 Sports</div>
+        <div class="nav" data-cat="strategy">🧠 Strategy</div>
+        <div class="nav" data-cat="flash">⚡ Flash</div>
+      </div>
+
+      <button class="rand-btn" onclick="playRandom()">🎲 RANDOM GAME</button>
+    </aside>
+
+    <!-- GAMES -->
+    <div id="games-view" class="view active">
+      <header>
+        <input id="search" placeholder="🔍 Search games..." oninput="render()">
+        <div id="counter" style="font-size:13px;font-weight:600;white-space:nowrap">Loading...</div>
+      </header>
+      <div class="grid" id="game-grid">
+        <div class="loading-pulse"><div class="spinner"></div> Loading game library...</div>
+      </div>
+    </div>
+
+    <!-- MOVIES -->
+    <div id="movies-view" class="view">
+      <header><h1>🎬 Movies</h1></header>
+      <div class="grid" id="movie-grid"></div>
+    </div>
+
+    <!-- SHOWS — list -->
+    <div id="shows-view" class="view">
+      <header><h1>📺 Shows &amp; Anime</h1></header>
+      <div class="grid" id="shows-grid"></div>
+    </div>
+    <!-- SHOWS — seasons -->
+    <div id="seasons-view" class="view">
+      <header>
+        <div style="display:flex;align-items:center">
+          <button class="back-btn" onclick="backToShows()">← Back</button>
+          <h1 id="show-title-head">Select Season</h1>
+        </div>
+      </header>
+      <div class="grid" id="seasons-grid"></div>
+    </div>
+    <!-- SHOWS — episodes -->
+    <div id="episodes-view" class="view">
+      <header>
+        <div style="display:flex;align-items:center">
+          <button class="back-btn" onclick="backToSeasons()">← Seasons</button>
+          <h1 id="season-title-head">Select Episode</h1>
+        </div>
+      </header>
+      <div id="eps-grid" style="grid-template-columns:1fr"></div>
+    </div>
+
+    <!-- CHAT / COMMENTS -->
+    <div id="chat-view" class="view">
+      <header><h1>💬 Chat &amp; Comments</h1></header>
+      <iframe id="chat-frame" src="https://padlet.com/dansvarch10/adless-games-chat-bqvilrenyevwy77j" allow="camera;microphone;geolocation" sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-top-navigation"></iframe>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="settings-view" class="view">
+      <header><h1>⚙️ Settings</h1></header>
+
+      <div class="s-section">
+        <div class="s-sec">📊 Statistics</div>
+        <div class="stats-grid">
+          <div class="stat-box"><div class="stat-label">Library Size</div><div class="stat-val" id="stat-lib">—</div><div class="stat-sub">total games</div></div>
+          <div class="stat-box"><div class="stat-label">Favorites</div><div class="stat-val" id="stat-favs">0</div><div class="stat-sub">starred games</div></div>
+        </div>
+      </div>
+
+      <div class="s-section">
+        <div class="s-sec">🎨 Display</div>
+        <div class="s-row"><div><div class="s-lbl">Remove Animations</div><div class="s-desc">Disables CSS animations &amp; particles</div></div><label class="tog"><input type="checkbox" id="tog-anim" onchange="applyAnim(this.checked)"><span class="tog-sl"></span></label></div>
+        <div class="s-row"><div><div class="s-lbl">System Cursor</div><div class="s-desc">Restores the default cursor</div></div><label class="tog"><input type="checkbox" id="tog-cursor" onchange="applyCursor(this.checked)"><span class="tog-sl"></span></label></div>
+        <div class="s-row"><div><div class="s-lbl">Disable Particles</div><div class="s-desc">Stops the background animation</div></div><label class="tog"><input type="checkbox" id="tog-bg" onchange="applyBgAnim(this.checked)"><span class="tog-sl"></span></label></div>
+        <div class="s-row"><div><div class="s-lbl">Color Inversion</div><div class="s-desc">Inverts UI colors</div></div><label class="tog"><input type="checkbox" id="tog-invert" onchange="applyInvert(this.checked)"><span class="tog-sl"></span></label></div>
+      </div>
+
+      <div class="s-section">
+        <div class="s-sec">🎨 Accent Color</div>
+        <div class="stat-box">
+          <div class="stat-label">Theme color — affects highlights, nav &amp; tags</div>
+          <div class="color-grid" id="color-grid"></div>
+        </div>
+      </div>
+
+      <div class="s-section">
+        <div class="s-sec">🖼 Background</div>
+        <div class="stat-box"><div class="stat-label">Solid Colors</div><div class="bg-swatches" id="bg-swatches"></div></div>
+        <div class="stat-box"><div class="stat-label">Gradients</div><div class="bg-gradients" id="bg-gradients"></div></div>
+        <div class="stat-box">
+          <div class="stat-label">Custom Color</div>
+          <div class="bg-custom-row">
+            <input type="color" class="bg-pick" id="bg-pick" value="#0a84ff" oninput="applyBgCustom(this.value)">
+            <span style="font-size:12px;color:var(--text2)">Pick any color</span>
+            <button class="bg-reset" onclick="askConfirm('Reset background?','Custom background will be removed.',resetBg)">✕ Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="s-section">
+        <div class="s-sec">💾 Data</div>
+        <div class="s-row"><div><div class="s-lbl">Clear Favorites</div><div class="s-desc">Remove all starred games</div></div><button class="s-danger" onclick="askConfirm('Clear favorites?','All starred games will be removed.',clearFavs)">🗑️ Clear</button></div>
+        <div class="s-row"><div><div class="s-lbl">Reset All Settings</div><div class="s-desc">Restore defaults — does not clear favorites</div></div><button class="s-danger" onclick="askConfirm('Reset all settings?','Display, theme and background will be reset to defaults.',resetAll)">↩️ Reset</button></div>
+      </div>
+
+      <div class="s-section">
+        <div class="s-sec">ℹ️ About</div>
+        <div class="s-row"><div><div class="s-lbl">Adless OS</div><div class="s-desc">Ad-free game &amp; media hub — Zones powered by gn-math</div></div><span style="font-size:20px">🛡️</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PLAYER -->
+  <div id="player">
+    <div id="player-bar">
+      <span id="player-title">Playing</span>
+      <button class="pbtn rand" onclick="playRandom()">🎲 Random</button>
+      <button class="pbtn" onclick="fsGame()">⛶ Fullscreen</button>
+      <button class="pbtn cls" onclick="closePlayer()">✕ Close</button>
+    </div>
+    <iframe id="game-frame" allow="autoplay;gamepad;fullscreen" allowfullscreen></iframe>
+  </div>
+
+<script src="data/games.js"></script>
+<script src="data/movies.js"></script>
+<script src="data/shows.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
